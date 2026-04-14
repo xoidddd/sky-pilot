@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>SKY PILOT</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Exo+2:wght@300;400;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.55.2/dist/phaser.min.js"></script>
+    <style>
+        /* ... (estilos iguales que antes) ... */
+        :root {
+            --tm-dark:    #050d1a;
+            --tm-navy:    #0a1628;
+            --tm-blue:    #0d2d5e;
+            --tm-accent:  #1a6fff;
+            --tm-cyan:    #00d4ff;
+            --tm-gold:    #f5c842;
+            --tm-white:   #e8f4ff;
+            --tm-danger:  #ff3c5a;
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        html, body {
+            width: 100%; height: 100%;
+            overflow: hidden;
+            background: #050d1a;
+        }
+        #game-container, #game-container canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+        }
+        #name-modal {
+            display: none;
+            position: fixed; inset: 0;
+            background: rgba(5,13,26,.85);
+            backdrop-filter: blur(8px);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+        }
+        #name-modal.show { display: flex; }
+        .modal-box {
+            background: linear-gradient(135deg, var(--tm-navy), var(--tm-blue));
+            border: 1px solid rgba(0,212,255,.35);
+            border-radius: 18px;
+            padding: 36px 32px;
+            text-align: center;
+            width: 300px;
+            box-shadow: 0 0 40px rgba(0,212,255,.2);
+            animation: modalIn .3s ease;
+        }
+        @keyframes modalIn {
+            from { transform: scale(.85); opacity:0; }
+            to   { transform: scale(1);  opacity:1; }
+        }
+        .modal-box h2 {
+            font-family: 'Orbitron', sans-serif;
+            color: var(--tm-cyan);
+            font-size: 18px;
+            letter-spacing: 2px;
+            margin-bottom: 8px;
+        }
+        .modal-box p {
+            color: rgba(232,244,255,.6);
+            font-size: 13px;
+            margin-bottom: 22px;
+        }
+        .modal-box input {
+            width: 100%;
+            background: rgba(0,212,255,.07);
+            border: 1px solid rgba(0,212,255,.3);
+            border-radius: 8px;
+            color: var(--tm-white);
+            font-family: 'Exo 2', sans-serif;
+            font-size: 16px;
+            padding: 12px 16px;
+            outline: none;
+            text-align: center;
+            letter-spacing: 1px;
+            margin-bottom: 18px;
+            transition: border-color .2s;
+        }
+        .modal-box input:focus { border-color: var(--tm-cyan); }
+        .modal-box input::placeholder { color: rgba(232,244,255,.3); }
+        .modal-box button {
+            width: 100%;
+            background: linear-gradient(90deg, var(--tm-accent), var(--tm-cyan));
+            border: none;
+            border-radius: 8px;
+            color: var(--tm-dark);
+            font-family: 'Orbitron', sans-serif;
+            font-size: 13px;
+            font-weight: 800;
+            letter-spacing: 2px;
+            padding: 13px;
+            cursor: pointer;
+            transition: opacity .2s, transform .1s;
+        }
+        .modal-box button:hover  { opacity:.9; }
+        .modal-box button:active { transform: scale(.97); }
+    </style>
+</head>
+<body>
+
+<div id="name-modal">
+    <div class="modal-box">
+        <h2>¡NUEVO RÉCORD!</h2>
+        <p>¿Cómo quieres que aparezca en el marcador?</p>
+        <input id="player-name" type="text" maxlength="12" placeholder="Tu nombre aquí" autocomplete="off">
+        <button id="name-confirm">CONTINUAR</button>
+    </div>
+</div>
+
+<div id="game-container"></div>
+
+<script>
+// ========== CONFIGURACIÓN ==========
+const W = window.innerWidth, H = window.innerHeight;
+
+const config = {
+    type: Phaser.AUTO,
+    width: W, height: H,
+    parent: 'game-container',
+    backgroundColor: '#050d1a',
+    physics: {
+        default: 'arcade',
+        arcade: { gravity:{ y:1400 }, debug:false }
+    },
+    scene: { preload, create, update },
+    scale: { mode: Phaser.Scale.NONE, width: W, height: H }
+};
+
+const game = new Phaser.Game(config);
+
+// Variables globales
+let bird, pipes, grounds, coins, shields;
+let score = 0, coinsCol = 0;
+let hud, scoreText;
+let gameOver = false, started = false, readyToPlay = false, paused = false;
+let highScore = parseInt(localStorage.getItem('tmHighScore') || 0);
+let topScores  = JSON.parse(localStorage.getItem('tmTopScores')  || '[]');
+let playerName = localStorage.getItem('tmPlayerName') || '';
+let gameSpeed  = 220;
+let shieldOn   = false;
+let shieldGfx;
+let trail;
+let groundY = H - 48;
+let diffTimer = 0;
+let lastFreeTop = 60, lastFreeBot = 400;
+let pipeTimer = null;
+let shieldCooldown = false;
+
+// Audio
+let audioCtx = null;
+function getAudio() {
+    if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    return audioCtx;
+}
+function playFlap() {
+    try {
+        const ctx = getAudio();
+        const o = ctx.createOscillator(); const g = ctx.createGain();
+        o.connect(g); g.connect(ctx.destination);
+        o.type = 'sine'; o.frequency.setValueAtTime(520, ctx.currentTime);
+        o.frequency.exponentialRampToValueAtTime(320, ctx.currentTime + 0.12);
+        g.gain.setValueAtTime(0.07, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.13);
+        o.start(); o.stop(ctx.currentTime + 0.13);
+    } catch(e){}
+}
+function playCoin() {
+    try {
+        const ctx = getAudio();
+        [660, 880].forEach((freq, i) => {
+            const o = ctx.createOscillator(); const g = ctx.createGain();
+            o.connect(g); g.connect(ctx.destination);
+            o.type = 'triangle'; o.frequency.value = freq;
+            g.gain.setValueAtTime(0, ctx.currentTime + i*0.07);
+            g.gain.linearRampToValueAtTime(0.2, ctx.currentTime + i*0.07 + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i*0.07 + 0.15);
+            o.start(ctx.currentTime + i*0.07);
+            o.stop(ctx.currentTime + i*0.07 + 0.15);
+        });
+    } catch(e){}
+}
+function playShield() {
+    try {
+        const ctx = getAudio();
+        const o = ctx.createOscillator(); const g = ctx.createGain();
+        o.connect(g); g.connect(ctx.destination);
+        o.type = 'sine';
+        o.frequency.setValueAtTime(440, ctx.currentTime);
+        o.frequency.linearRampToValueAtTime(880, ctx.currentTime + 0.25);
+        g.gain.setValueAtTime(0.25, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+        o.start(); o.stop(ctx.currentTime + 0.3);
+    } catch(e){}
+}
+function playDeath() {
+    try {
+        const ctx = getAudio();
+        [220, 180, 140].forEach((freq, i) => {
+            const o = ctx.createOscillator(); const g = ctx.createGain();
+            o.connect(g); g.connect(ctx.destination);
+            o.type = 'sawtooth'; o.frequency.value = freq;
+            g.gain.setValueAtTime(0.3, ctx.currentTime + i*0.1);
+            g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i*0.1 + 0.2);
+            o.start(ctx.currentTime + i*0.1);
+            o.stop(ctx.currentTime + i*0.1 + 0.2);
+        });
+    } catch(e){}
+}
+function playPoint() {
+    try {
+        const ctx = getAudio();
+        const o = ctx.createOscillator(); const g = ctx.createGain();
+        o.connect(g); g.connect(ctx.destination);
+        o.type = 'square'; o.frequency.value = 740;
+        g.gain.setValueAtTime(0.08, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.08);
+        o.start(); o.stop(ctx.currentTime + 0.08);
+    } catch(e){}
+}
+
+function clearNamed(prefix) {
+    const list = [];
+    this.children.list.forEach(c=>{ if(c.name&&c.name.startsWith(prefix)) list.push(c); });
+    list.forEach(c=>c.destroy());
+}
+
+// ========== PRELOAD ==========
+function preload() {
+    // Pájaro
+    const bg = this.make.graphics({x:0,y:0,add:false});
+    bg.fillStyle(0x1a6fff); bg.fillEllipse(22,18,40,26);
+    bg.fillStyle(0x0d2d5e); bg.fillEllipse(18,24,28,12);
+    bg.fillStyle(0x00d4ff,0.5); bg.fillEllipse(16,22,20,8);
+    bg.fillStyle(0x0a56cc); bg.fillTriangle(2,14,2,24,-8,19);
+    bg.fillStyle(0xf5c842); bg.fillTriangle(38,17,48,19,38,21);
+    bg.fillStyle(0xffffff); bg.fillCircle(30,14,4);
+    bg.fillStyle(0x050d1a); bg.fillCircle(31,14,2.5);
+    bg.fillStyle(0xffffff); bg.fillCircle(32,13,1);
+    bg.fillStyle(0x4d9fff,0.3); bg.fillEllipse(18,13,20,8);
+    bg.generateTexture('bird',50,36); bg.destroy();
+
+    // Nubes
+    const cs = this.make.graphics({x:0,y:0,add:false});
+    cs.fillStyle(0xc8dff0,1); cs.fillEllipse(40,30,76,22);
+    cs.fillStyle(0xd6eaf8,1); cs.fillCircle(22,24,14);
+    cs.fillStyle(0xe8f4fd,1); cs.fillCircle(38,18,17);
+    cs.fillStyle(0xddeef8,1); cs.fillCircle(56,22,13);
+    cs.fillStyle(0xffffff,0.7); cs.fillEllipse(36,14,26,10);
+    cs.generateTexture('cloud_sm',80,38); cs.destroy();
+
+    const cm = this.make.graphics({x:0,y:0,add:false});
+    cm.fillStyle(0xb8d4e8,1); cm.fillEllipse(60,42,116,26);
+    cm.fillStyle(0xc8dff0,1); cm.fillCircle(26,34,18);
+    cm.fillStyle(0xd6eaf8,1); cm.fillCircle(50,24,22);
+    cm.fillStyle(0xe4f0f8,1); cm.fillCircle(76,20,19);
+    cm.fillStyle(0xddeef8,1); cm.fillCircle(96,28,16);
+    cm.fillStyle(0xffffff,0.7); cm.fillEllipse(62,16,40,14);
+    cm.generateTexture('cloud_md',120,52); cm.destroy();
+
+    const cl = this.make.graphics({x:0,y:0,add:false});
+    cl.fillStyle(0xa8c8e0,1); cl.fillEllipse(80,52,156,30);
+    cl.fillStyle(0xb8d4e8,1); cl.fillCircle(30,42,22);
+    cl.fillStyle(0xc8dff0,1); cl.fillCircle(60,28,28);
+    cl.fillStyle(0xd6eaf8,1); cl.fillCircle(94,24,24);
+    cl.fillStyle(0xcce4f4,1); cl.fillCircle(128,32,20);
+    cl.fillStyle(0xe4f0f8,1); cl.fillCircle(78,18,18);
+    cl.fillStyle(0xffffff,0.65); cl.fillEllipse(82,14,56,16);
+    cl.generateTexture('cloud_lg',160,64); cl.destroy();
+
+    // Tubo
+    const bg2 = this.make.graphics({x:0,y:0,add:false});
+    bg2.fillStyle(0x0a1628); bg2.fillRect(0,0,58,400);
+    bg2.fillStyle(0x0d2d5e); bg2.fillRect(2,2,54,396);
+    for(let r=14;r<390;r+=28) for(let c=6;c<50;c+=16){
+        const lit = Math.random()>.35;
+        bg2.fillStyle(lit?0x00d4ff:0x0a1628, lit?.25:.8);
+        bg2.fillRect(c,r,10,14);
+    }
+    bg2.fillStyle(0x00d4ff,0.9); bg2.fillRect(0,0,58,6);
+    bg2.lineStyle(1,0x1a6fff,0.5); bg2.strokeRect(0,0,58,396);
+    bg2.generateTexture('pipeBot',58,400); bg2.destroy();
+
+    // Suelo
+    const gg = this.make.graphics({x:0,y:0,add:false});
+    gg.fillStyle(0x050d1a); gg.fillRect(0,0,W,48);
+    gg.fillStyle(0x0d2d5e); gg.fillRect(0,0,W,4);
+    gg.fillStyle(0x1a6fff,0.4); gg.fillRect(0,0,W,2);
+    for(let x=0;x<W;x+=24){ gg.lineStyle(1,0x0d2d5e,0.8); gg.lineBetween(x,0,x,48); }
+    gg.lineStyle(1,0x1a6fff,0.15); gg.lineBetween(0,20,W,20);
+    gg.generateTexture('ground',W,48); gg.destroy();
+
+    // Escudo
+    const sg = this.make.graphics({x:0,y:0,add:false});
+    sg.fillStyle(0xf5c842, 0.25); sg.fillCircle(16,16,15);
+    sg.lineStyle(3, 0xf5c842, 1); sg.strokeCircle(16,16,14);
+    sg.lineStyle(1, 0xffd700, 0.5); sg.strokeCircle(16,16,9);
+    sg.fillStyle(0xf5c842, 1);
+    sg.fillTriangle(16,5, 22,14, 10,14);
+    sg.fillRect(11,14,10,8);
+    sg.generateTexture('shieldPU',32,32); sg.destroy();
+
+    // Semilla
+    const seed = this.make.graphics({x:0,y:0,add:false});
+    seed.fillStyle(0x7ecb3f, 0.9); seed.fillEllipse(10,14,14,20);
+    seed.fillStyle(0xa8e063, 0.7); seed.fillEllipse(8,11,7,10);
+    seed.lineStyle(1, 0x5a9e2f, 0.8); seed.strokeEllipse(10,14,14,20);
+    seed.generateTexture('seed',20,28); seed.destroy();
+
+    const pg = this.make.graphics({x:0,y:0,add:false});
+    pg.fillStyle(0x00d4ff); pg.fillCircle(2,2,2);
+    pg.generateTexture('ptcl',4,4); pg.destroy();
+
+    const eg = this.make.graphics({x:0,y:0,add:false});
+    eg.fillStyle(0xffffff); eg.fillCircle(3,3,3);
+    eg.generateTexture('eptcl',6,6); eg.destroy();
+}
+
+// ========== CREATE ==========
+function create() {
+    const RW = this.scale.width;
+    const RH = this.scale.height;
+    groundY = RH - 48;
+
+    // Fondo
+    const bg = this.add.graphics();
+    bg.fillGradientStyle(0x050d1a,0x050d1a,0x0a1628,0x0a1628,1);
+    bg.fillRect(0,0,RW,RH);
+
+    // Estrellas
+    for(let i=0;i<80;i++){
+        const s = this.add.graphics();
+        const x = Phaser.Math.Between(0,RW);
+        const y = Phaser.Math.Between(0,RH-60);
+        const r = Math.random()>.8?1.5:0.8;
+        s.fillStyle(0x00d4ff, Math.random()*.5+.1);
+        s.fillCircle(x,y,r);
+    }
+
+    pipes   = this.physics.add.group();
+    grounds = this.physics.add.staticGroup();
+    coins   = this.physics.add.group();
+    shields = this.physics.add.group();
+
+    for(let i=0;i<5;i++) spawnBgCloud.call(this, true);
+    this.time.addEvent({ delay:3200, callback:spawnBgCloud, callbackScope:this, loop:true });
+
+    const g1 = grounds.create(RW/2, RH-24, 'ground').setDisplaySize(RW,48).refreshBody();
+    g1.body.setSize(RW,4); g1.body.setOffset(0,0);
+
+    bird = this.physics.add.sprite(120, RH/2, 'bird');
+    bird.body.setSize(34,22).setOffset(6,7);
+    bird.setCollideWorldBounds(false);
+    bird.body.allowGravity = false;
+    bird.setDepth(5);
+    this.tweens.add({ targets:bird, y:RH/2-10, duration:900, yoyo:true, repeat:-1, ease:'Sine.easeInOut' });
+
+    shieldGfx = this.add.graphics().setDepth(6).setVisible(false);
+
+    trail = this.add.particles('ptcl').setDepth(4);
+    trail.createEmitter({
+        speed:{min:20,max:50}, angle:{min:165,max:195},
+        scale:{start:.6,end:0}, alpha:{start:.4,end:0},
+        tint:0x00d4ff, lifespan:250, frequency:40, on:false
+    });
+
+    buildHUD.call(this, RW, RH);
+
+    window.pipeCollider   = this.physics.add.overlap(bird, pipes,   onHitPipe,   null, this);
+    window.groundCollider = this.physics.add.overlap(bird, grounds, onHitGround, null, this);
+    this.physics.add.overlap(bird, coins,   onCoin,      null, this);
+    this.physics.add.overlap(bird, shields, onShield,    null, this);
+
+    this.input.on('pointerdown', onTap, this);
+    this.input.keyboard.on('keydown-SPACE', onTap, this);
+    this.input.keyboard.on('keydown-ESC', ()=>{ if(started && !gameOver) togglePause.call(this); });
+
+    showStart.call(this);
+
+    if(!window._nameListenerSet){
+        window._nameListenerSet = true;
+        document.getElementById('name-confirm').addEventListener('click', ()=>{
+            const val = document.getElementById('player-name').value.trim();
+            playerName = val || 'Anónimo';
+            localStorage.setItem('tmPlayerName', playerName);
+            document.getElementById('name-modal').classList.remove('show');
+            const sc = game.scene.scenes[0];
+            saveScore.call(sc);
+        });
+        document.getElementById('player-name').addEventListener('keydown', (e)=>{
+            if(e.key === 'Enter') document.getElementById('name-confirm').click();
+        });
+    }
+}
+
+// ========== BUILD HUD CON BOTÓN DE PAUSA FUNCIONAL ==========
+function buildHUD(RW, RH) {
+    RW = RW || this.scale.width;
+    RH = RH || this.scale.height;
+    const gY = RH - 48;
+
+    const bar = this.add.graphics().setDepth(12);
+    bar.fillStyle(0x050d1a,.9); bar.fillRect(0,0,RW,52);
+    bar.lineStyle(1,0x1a6fff,.3); bar.lineBetween(0,52,RW,52);
+
+    scoreText = this.add.text(RW/2, 10, '0', {
+        fontFamily:'Orbitron', fontSize:'26px', fill:'#e8f4ff',
+        stroke:'#050d1a', strokeThickness:4
+    }).setOrigin(.5,0).setDepth(13);
+
+    const hudRecBg = this.add.graphics().setDepth(13);
+    hudRecBg.fillStyle(0x2a1a00, 0.85); hudRecBg.fillRoundedRect(RW-116, 8, 110, 36, 6);
+    hudRecBg.lineStyle(1, 0xf5c842, 0.55); hudRecBg.strokeRoundedRect(RW-116, 8, 110, 36, 6);
+    hud = this.add.text(RW-61, 26, highScore + ' PTS', {
+        fontFamily:'Orbitron', fontSize:'12px', fill:'#f5c842', letterSpacing:1
+    }).setOrigin(.5).setDepth(13);
+
+    // ========== BOTÓN DE PAUSA (AHORA FUNCIONAL) ==========
+    const pauseBtnBg = this.add.graphics().setDepth(13);
+    pauseBtnBg.fillStyle(0x1a6fff, 0.15);
+    pauseBtnBg.fillRoundedRect(8, 7, 70, 38, 8);
+    pauseBtnBg.lineStyle(1, 0x00d4ff, 0.4);
+    pauseBtnBg.strokeRoundedRect(8, 7, 70, 38, 8);
+    pauseBtnBg.fillStyle(0x00d4ff, 1);
+    pauseBtnBg.fillRoundedRect(20, 15, 5, 22, 2);
+    pauseBtnBg.fillRoundedRect(30, 15, 5, 22, 2);
+    
+    this.add.text(56, 26, 'ESC', {
+        fontFamily:'Exo 2', fontSize:'10px', fill:'rgba(0,212,255,0.6)', letterSpacing:1
+    }).setOrigin(.5).setDepth(13);
+    
+    // Zona interactiva del botón
+    const interactiveZone = this.add.zone(8 + 35, 7 + 19, 70, 38)
+        .setInteractive(new Phaser.Geom.Rectangle(0, 0, 70, 38), Phaser.Geom.Rectangle.Contains)
+        .setDepth(14);
+    
+    interactiveZone.on('pointerdown', () => {
+        if(started && !gameOver) {
+            togglePause.call(this);
+        }
+    });
+    
+    interactiveZone.on('pointerover', () => {
+        pauseBtnBg.clear();
+        pauseBtnBg.fillStyle(0x1a6fff, 0.35);
+        pauseBtnBg.fillRoundedRect(8, 7, 70, 38, 8);
+        pauseBtnBg.lineStyle(1, 0x00d4ff, 0.7);
+        pauseBtnBg.strokeRoundedRect(8, 7, 70, 38, 8);
+        pauseBtnBg.fillStyle(0x00d4ff, 1);
+        pauseBtnBg.fillRoundedRect(20, 15, 5, 22, 2);
+        pauseBtnBg.fillRoundedRect(30, 15, 5, 22, 2);
+    });
+    
+    interactiveZone.on('pointerout', () => {
+        pauseBtnBg.clear();
+        pauseBtnBg.fillStyle(0x1a6fff, 0.15);
+        pauseBtnBg.fillRoundedRect(8, 7, 70, 38, 8);
+        pauseBtnBg.lineStyle(1, 0x00d4ff, 0.4);
+        pauseBtnBg.strokeRoundedRect(8, 7, 70, 38, 8);
+        pauseBtnBg.fillStyle(0x00d4ff, 1);
+        pauseBtnBg.fillRoundedRect(20, 15, 5, 22, 2);
+        pauseBtnBg.fillRoundedRect(30, 15, 5, 22, 2);
+    });
+
+    const bot = this.add.graphics().setDepth(12);
+    bot.fillStyle(0x050d1a,.95); bot.fillRect(0, gY, RW, RH-gY);
+    bot.lineStyle(2,0x1a6fff,.5); bot.lineBetween(0,gY,RW,gY);
+    bot.lineStyle(1,0x00d4ff,.2); bot.lineBetween(0,gY+2,RW,gY+2);
+}
+
+function updateHUD() {
+    scoreText.setText(score);
+    hud.setText(highScore + ' PTS');
+}
+
+// ========== UPDATE ==========
+function update(time, delta) {
+    if(!started || gameOver || paused) return;
+    diffTimer += delta;
+    bird.angle = Phaser.Math.Clamp(bird.body.velocity.y * .09, -25, 85);
+    if(trail.emitters.list[0]) trail.emitters.list[0].setPosition(bird.x-18, bird.y);
+    if(shieldOn){
+        shieldGfx.clear();
+        shieldGfx.lineStyle(2,0x00d4ff,.8);
+        shieldGfx.strokeCircle(bird.x, bird.y, 28);
+        shieldGfx.lineStyle(1,0x1a6fff,.5);
+        shieldGfx.strokeCircle(bird.x, bird.y, 22);
+    }
+    pipes.children.entries.forEach(p=>{
+        if(p.x < -180) { p.destroy(); return; }
+        if(p.cloudVelY !== undefined){
+            p.y += p.cloudVelY * (delta/1000);
+            if(p.y < 58 + p.displayHeight/2 || p.y > groundY * 0.45) p.cloudVelY *= -1;
+        }
+    });
+    coins.children.entries.forEach(c=>{ if(c.x<-40) c.destroy(); c.rotation+=.07; });
+    shields.children.entries.forEach(s=>{ if(s.x<-40) s.destroy(); s.rotation+=.04; });
+    if(bird.y <= 54 && !gameOver) bird.setVelocityY(200);
+    if(bird.y >= groundY - 10 && !gameOver) onHitGround.call(this);
+}
+
+function onTap() {
+    if(gameOver || !readyToPlay) return;
+    if(paused) return;
+    if(!started) startGame.call(this);
+    bird.setVelocityY(-430);
+    playFlap();
+    if(trail.emitters.list[0]) trail.emitters.list[0].start();
+    this.tweens.add({ targets:bird, scaleX:1.2, scaleY:.85, duration:70, yoyo:true });
+}
+
+function startGame() {
+    started = true;
+    diffTimer = 0;
+    this.tweens.killTweensOf(bird);
+    bird.body.allowGravity = true;
+    clearNamed.call(this,'tap');
+    clearNamed.call(this,'start');
+    pipeTimer = this.time.addEvent({ delay:1400, callback:spawnPipe, callbackScope:this, loop:true });
+    this.time.addEvent({ delay:2400, callback:spawnCoin, callbackScope:this, loop:true });
+    this.time.addEvent({ delay:10000, callback:spawnShield, callbackScope:this, loop:true });
+}
+
+function spawnPipe() {
+    if(gameOver) return;
+    const t = diffTimer / 1000;
+    gameSpeed = Math.min(260 + t * 14 + score * 6, 620);
+    const nextDelay = Math.max(750, 1400 - t * 18 - score * 12);
+    if(pipeTimer) pipeTimer.delay = nextDelay;
+
+    const baseKey = Phaser.Math.RND.pick(['cloud_sm','cloud_md','cloud_lg']);
+    const baseSizes = { cloud_sm:{w:80,h:38}, cloud_md:{w:120,h:52}, cloud_lg:{w:160,h:64} };
+    const base = baseSizes[baseKey];
+    const sc = Phaser.Math.FloatBetween(0.5, 1.0);
+    const ch = Math.round(base.h * sc);
+    const cloudMinY = 65 + ch/2;
+    const cloudMaxY = groundY * 0.45;
+    const cloudY = Phaser.Math.Between(cloudMinY, cloudMaxY);
+    const cloud = pipes.create(W + 40, cloudY, baseKey);
+    cloud.body.allowGravity = false;
+    cloud.setVelocityX(-gameSpeed);
+    cloud.setOrigin(0.5, 0.5);
+    cloud.setScale(sc);
+    cloud.setDepth(4);
+    cloud.scored = false;
+    cloud.body.setSize(base.w * 0.82, base.h * 0.70).setOffset(base.w * 0.09, base.h * 0.18);
+    cloud.cloudVelY = Math.random() < 0.3 ? Phaser.Math.Between(30, 80) * (Math.random()<0.5?1:-1) : undefined;
+
+    const buildW = Phaser.Math.Between(44, 90);
+    const minH = Math.min(110 + t * 2 + score * 3, 240);
+    const maxH = Math.min(220 + t * 3 + score * 4, 340);
+    const buildH = Phaser.Math.Between(minH, maxH);
+    const buildY = groundY - buildH / 2;
+    const building = pipes.create(W + buildW/2, buildY, 'pipeBot');
+    building.body.allowGravity = false;
+    building.setVelocityX(-gameSpeed);
+    building.setOrigin(0.5, 0.5);
+    building.setDisplaySize(buildW, buildH);
+    building.setDepth(2);
+    building.scored = false;
+
+    lastFreeTop = cloudY + ch / 2 + 10;
+    lastFreeBot = buildY - buildH / 2 - 10;
+
+    this.time.addEvent({
+        delay:80, loop:true, callbackScope:this,
+        callback:()=>{
+            if(!gameOver && cloud.active && !cloud.scored && cloud.x < bird.x){
+                cloud.scored = true; building.scored = true;
+                score++; updateHUD();
+                if(score % 15 === 0){
+                    playPoint();
+                    const fl = this.add.graphics().setDepth(15);
+                    fl.fillStyle(0x1a6fff,.12); fl.fillRect(0,0,W,H);
+                    this.tweens.add({ targets:fl, alpha:0, duration:300, onComplete:()=>fl.destroy() });
+                }
+                this.tweens.add({ targets:scoreText, scaleX:1.3, scaleY:1.3, duration:80, yoyo:true });
+            }
+        }
+    });
+}
+
+function spawnBgCloud(initial) {
+    const key = Math.random() > 0.5 ? 'cloud_sm' : 'cloud_md';
+    const spd = Phaser.Math.Between(25, 55);
+    const x = initial ? Phaser.Math.Between(0, W) : W + 90;
+    const y = Phaser.Math.Between(40, groundY - 70);
+    const sc = Phaser.Math.FloatBetween(0.5, 0.85);
+    const img = this.add.image(x, y, key).setAlpha(Phaser.Math.FloatBetween(0.10, 0.18)).setScale(sc).setDepth(1);
+    this.tweens.add({ targets: img, x: -180, duration: ((W + 260) / spd) * 1000, ease: 'Linear', onComplete: () => img.destroy() });
+}
+
+function spawnCoin() {
+    if(gameOver) return;
+    const margin = 22;
+    const minY = lastFreeTop + margin;
+    const maxY = lastFreeBot - margin;
+    if(minY >= maxY) return;
+    const coinY = Phaser.Math.Between(minY, maxY);
+    const c = coins.create(W+20, coinY, 'seed');
+    c.body.allowGravity = false;
+    c.setVelocityX(-gameSpeed);
+    c.setDepth(4);
+    this.tweens.add({ targets:c, scaleX:1.3, scaleY:1.3, duration:400, yoyo:true, repeat:-1 });
+}
+
+function spawnShield() {
+    if(gameOver || shieldOn) return;
+    const margin = 24;
+    const minY = lastFreeTop + margin;
+    const maxY = lastFreeBot - margin;
+    if(minY >= maxY) return;
+    const shY = Phaser.Math.Between(minY, maxY);
+    const s = shields.create(W+20, shY, 'shieldPU');
+    s.body.allowGravity = false;
+    s.setVelocityX(-gameSpeed);
+    s.setDepth(4);
+    this.tweens.add({ targets:s, alpha:.4, duration:350, yoyo:true, repeat:-1 });
+}
+
+function onHitPipe() {
+    if(gameOver) return;
+    if(shieldOn && !shieldCooldown){ loseShield.call(this); return; }
+    if(shieldOn && shieldCooldown) return;
+    triggerDeath.call(this);
+}
+
+function onHitGround() {
+    if(gameOver) return;
+    if(shieldOn && !shieldCooldown){ loseShield.call(this); return; }
+    if(shieldOn && shieldCooldown) return;
+    triggerDeath.call(this);
+}
+
+function loseShield() {
+    shieldOn = false;
+    shieldCooldown = true;
+    shieldGfx.setVisible(false).clear();
+    if(window.pipeCollider) window.pipeCollider.active = false;
+    if(window.groundCollider) window.groundCollider.active = false;
+    bird.setVelocityY(-400);
+    for(let i=0;i<12;i++){
+        const sp = this.add.graphics().setDepth(8);
+        sp.fillStyle(Phaser.Math.RND.pick([0xf5c842,0xffd700,0xffffff]),.9);
+        sp.fillCircle(0,0,Phaser.Math.Between(2,5));
+        sp.setPosition(bird.x, bird.y);
+        this.tweens.add({ targets:sp, x:bird.x+Phaser.Math.Between(-60,60), y:bird.y+Phaser.Math.Between(-60,60), alpha:0, duration:400, onComplete:()=>sp.destroy() });
+    }
+    const fl = this.add.graphics().setDepth(15);
+    fl.fillStyle(0xf5c842,.15); fl.fillRect(0,0,W,H);
+    this.tweens.add({ targets:fl, alpha:0, duration:300, onComplete:()=>fl.destroy() });
+    this.time.delayedCall(1000, ()=>{
+        shieldCooldown = false;
+        if(window.pipeCollider) window.pipeCollider.active = true;
+        if(window.groundCollider) window.groundCollider.active = true;
+    });
+}
+
+function onCoin(_, c) {
+    c.destroy(); coinsCol++; playCoin();
+    const t = this.add.text(c.x,c.y,'+1',{ fontFamily:'Orbitron',fontSize:'16px',fill:'#7ecb3f',stroke:'#050d1a',strokeThickness:3 }).setDepth(9).setOrigin(.5);
+    this.tweens.add({ targets:t, y:c.y-35, alpha:0, duration:500, onComplete:()=>t.destroy() });
+}
+
+function onShield(_, s) {
+    s.destroy(); shieldOn = true; playShield();
+    shieldGfx.setVisible(true);
+    const t = this.add.text(bird.x,bird.y-30,'ESCUDO',{ fontFamily:'Orbitron',fontSize:'13px',fill:'#f5c842' }).setDepth(9).setOrigin(.5);
+    this.tweens.add({ targets:t, y:bird.y-65, alpha:0, duration:700, onComplete:()=>t.destroy() });
+    this.time.delayedCall(6000,()=>{
+        if(!shieldOn) return;
+        let blinks=0;
+        this.time.addEvent({ delay:200, repeat:5, callback:()=>{ shieldGfx.setVisible(blinks++%2===0); } });
+        this.time.delayedCall(1400,()=>{ shieldOn=false; shieldGfx.setVisible(false).clear(); });
+    });
+}
+
+function triggerDeath() {
+    gameOver = true;
+    if(trail.emitters.list[0]) trail.emitters.list[0].stop();
+    shieldGfx.setVisible(false).clear();
+    playDeath();
+    if(score > highScore){
+        highScore = score;
+        localStorage.setItem('tmHighScore', highScore);
+    }
+    for(let i=0;i<18;i++){
+        const p = this.add.graphics().setDepth(10);
+        p.fillStyle(Phaser.Math.RND.pick([0x00d4ff,0x1a6fff,0xffffff,0xf5c842]));
+        p.fillCircle(0,0,Phaser.Math.Between(2,6));
+        p.setPosition(bird.x,bird.y);
+        this.tweens.add({ targets:p, x:bird.x+Phaser.Math.Between(-80,80), y:bird.y+Phaser.Math.Between(-80,80), alpha:0, duration:Phaser.Math.Between(300,700), onComplete:()=>p.destroy() });
+    }
+    this.cameras.main.shake(300, .012);
+    bird.setVelocity(0,0);
+    bird.body.allowGravity = false;
+    this.tweens.add({ targets:bird, alpha:0, duration:400, delay:100 });
+    pipes.children.entries.forEach(p=>p.setVelocityX(0));
+    coins.children.entries.forEach(c=>c.setVelocityX(0));
+    shields.children.entries.forEach(s=>s.setVelocityX(0));
+    this.time.delayedCall(600,()=>{
+        document.getElementById('player-name').value = playerName;
+        document.getElementById('name-modal').classList.add('show');
+        setTimeout(()=>{ document.getElementById('player-name').focus(); }, 100);
+    });
+}
+
+function saveScore() {
+    if(score > 0){
+        topScores.push({ name: playerName||'Anónimo', score });
+        topScores.sort((a,b)=>b.score-a.score);
+        topScores = topScores.slice(0,5);
+        localStorage.setItem('tmTopScores', JSON.stringify(topScores));
+    }
+    showGameOver.call(this);
+}
+
+function showStart() {
+    const RW = this.scale.width, RH = this.scale.height;
+    const pw = Math.min(RW * 0.56, 640), ph = Math.min(RH * 0.76, 460);
+    const px = RW/2 - pw/2, py = RH/2 - ph/2;
+    const pad = 36;
+    const colW = pw - pad*2;
+    const lx = px + pad;
+    const panel = this.add.graphics().setDepth(20).setName('startBg');
+    panel.fillStyle(0x060f20, .97); panel.fillRoundedRect(px, py, pw, ph, 14);
+    panel.lineStyle(1, 0x1a3a6e, 1); panel.strokeRoundedRect(px, py, pw, ph, 14);
+    this.add.text(RW/2, py+54, 'SKY PILOT', { fontFamily:'Orbitron', fontSize:'52px', fill:'#ffffff', stroke:'#050d1a', strokeThickness:8 }).setOrigin(.5).setDepth(21).setName('startT1');
+    let curY = py + 126;
+    const ctrl = this.add.graphics().setDepth(21).setName('startCtrlHdr');
+    ctrl.fillStyle(0x0d2d5e, .6); ctrl.fillRoundedRect(lx, curY, colW, 28, 6);
+    ctrl.lineStyle(1, 0x00d4ff, .4); ctrl.strokeRoundedRect(lx, curY, colW, 28, 6);
+    this.add.text(lx + colW/2, curY+14, 'CONTROLES', { fontFamily:'Orbitron', fontSize:'11px', fill:'#00d4ff', letterSpacing:3 }).setOrigin(.5).setDepth(22).setName('startCtrlTxt');
+    curY += 38;
+    const controls = [
+        { icon:'▲', text:'ESPACIO o clic izquierdo — volar', color:'#00d4ff' },
+        { icon:'⏸', text:'ESC — pausar el juego', color:'#00d4ff' },
+    ];
+    controls.forEach((item, i) => {
+        this.add.text(lx, curY + i*36 + 10, item.icon, { fontFamily:'Exo 2', fontSize:'14px', fill: item.color }).setOrigin(0,.5).setDepth(21).setName('startCI'+i);
+        this.add.text(lx+26, curY + i*36 + 10, item.text, { fontFamily:'Exo 2', fontSize:'14px', fill:'#c8deff' }).setOrigin(0,.5).setDepth(21).setName('startCT'+i);
+    });
+    curY += controls.length * 36 + 18;
+    const pu = this.add.graphics().setDepth(21).setName('startPUHdr');
+    pu.fillStyle(0x0d2d5e, .6); pu.fillRoundedRect(lx, curY, colW, 28, 6);
+    pu.lineStyle(1, 0x00d4ff, .4); pu.strokeRoundedRect(lx, curY, colW, 28, 6);
+    this.add.text(lx + colW/2, curY+14, 'POTENCIADORES', { fontFamily:'Orbitron', fontSize:'11px', fill:'#00d4ff', letterSpacing:3 }).setOrigin(.5).setDepth(22).setName('startPUTxt');
+    curY += 38;
+    const powerups = [
+        { icon:'🌿', text:'Semilla — suma puntos extra', color:'#7ecb3f' },
+        { icon:'🛡', text:'Escudo — absorbe un golpe', color:'#f5c842' },
+    ];
+    powerups.forEach((item, i) => {
+        this.add.text(lx, curY + i*36 + 10, item.icon, { fontFamily:'Exo 2', fontSize:'15px', fill: item.color }).setOrigin(0,.5).setDepth(21).setName('startPI'+i);
+        this.add.text(lx+28, curY + i*36 + 10, item.text, { fontFamily:'Exo 2', fontSize:'14px', fill:'#c8deff' }).setOrigin(0,.5).setDepth(21).setName('startPT'+i);
+    });
+    curY += powerups.length * 36 + 18;
+    if(highScore > 0){
+        const recG = this.add.graphics().setDepth(21).setName('startHiBg');
+        recG.fillStyle(0x2a1a00, 1); recG.fillRoundedRect(RW/2 - 80, curY, 160, 30, 8);
+        recG.lineStyle(1, 0xf5c842, 0.7); recG.strokeRoundedRect(RW/2 - 80, curY, 160, 30, 8);
+        this.add.text(RW/2, curY + 15, 'RÉCORD  ' + highScore + ' pts', { fontFamily:'Orbitron', fontSize:'12px', fill:'#f5c842', letterSpacing:1 }).setOrigin(.5).setDepth(22).setName('startHi');
+        curY += 38;
+    }
+    curY += 6;
+    const btnH = 44, bw = 180;
+    const btnX = RW/2 - bw/2;
+    const btnG = this.add.graphics().setDepth(21).setName('startCTA');
+    btnG.fillStyle(0x00d4ff, 1); btnG.fillRoundedRect(btnX, curY, bw, btnH, 10);
+    btnG.setInteractive(new Phaser.Geom.Rectangle(btnX, curY, bw, btnH), Phaser.Geom.Rectangle.Contains);
+    const btnT = this.add.text(RW/2, curY + btnH/2, 'JUGAR', { fontFamily:'Orbitron', fontSize:'16px', fill:'#050d1a', fontStyle:'bold', letterSpacing:4 }).setOrigin(.5).setDepth(22).setName('startCTAT');
+    btnG.on('pointerover',()=>{ btnG.clear(); btnG.fillStyle(0x1a6fff,1); btnG.fillRoundedRect(btnX,curY,bw,btnH,10); btnT.setStyle({fill:'#e8f4ff'}); });
+    btnG.on('pointerout', ()=>{ btnG.clear(); btnG.fillStyle(0x00d4ff,1); btnG.fillRoundedRect(btnX,curY,bw,btnH,10); btnT.setStyle({fill:'#050d1a'}); });
+    const sceneRef = this;
+    btnG.on('pointerdown', ()=>{
+        const toFade = [];
+        sceneRef.children.list.forEach(c=>{ if(c.name&&c.name.startsWith('start')) toFade.push(c); });
+        sceneRef.tweens.add({ targets: toFade, alpha: 0, duration: 250, onComplete: ()=>{ toFade.forEach(c=>c.destroy()); const tapMsg = sceneRef.add.text(RW/2, RH/2-20, 'PRESIONA ESPACIO O CLIC PARA VOLAR', { fontFamily:'Orbitron', fontSize:'18px', fill:'#00d4ff', stroke:'#050d1a', strokeThickness:4, align:'center' }).setOrigin(.5).setDepth(21).setName('tapMsg'); sceneRef.tweens.add({ targets:tapMsg, alpha:0.6, duration:500, yoyo:true, repeat:-1 }); readyToPlay = true; } });
+    });
+}
+
+function showGameOver() {
+    const RW = this.scale.width, RH = this.scale.height;
+    const pad = 40;
+    const rowH = 42, rowGap = 6;
+    const statsRows = 3, rankRows = Math.min(topScores.length, 5);
+    const titleH = 70;
+    const statsH = statsRows * (rowH + rowGap);
+    const sepH = 32;
+    const rankTitleH = 36;
+    const rankH = Math.max(rankRows, 1) * (rowH + rowGap);
+    const btnH = 46;
+    // Aumenté la altura para el botón adicional
+    const ph = titleH + statsH + sepH + rankTitleH + rankH + btnH + btnH + pad;
+    const pw = Math.min(RW * 0.48, 520);
+    const px = RW/2 - pw/2, py = RH/2 - ph/2;
+    const colW = pw - pad*2;
+    const lx = px + pad;
+    
+    // Panel
+    const panel = this.add.graphics().setDepth(20).setName('goBg');
+    panel.fillStyle(0x060f20, .97);
+    panel.fillRoundedRect(px, py, pw, ph, 14);
+    panel.lineStyle(1, 0x1a3a6e, 1);
+    panel.strokeRoundedRect(px, py, pw, ph, 14);
+    panel.lineStyle(2, 0xff3c5a, .6);
+    panel.lineBetween(px+50, py+8, px+pw-50, py+8);
+
+    // Título
+    this.add.text(RW/2, py+36, 'FIN DEL JUEGO', {
+        fontFamily:'Orbitron', fontSize:'26px', fill:'#ff3c5a',
+        stroke:'#050d1a', strokeThickness:4
+    }).setOrigin(.5).setDepth(21).setName('goTitle');
+
+    const deco = this.add.graphics().setDepth(21).setName('goDeco');
+    deco.lineStyle(1, 0x1a3a6e, .6);
+    deco.lineBetween(px+20, py+titleH, px+pw-20, py+titleH);
+
+    // Stats
+    const statsData = [
+        ['Puntuación', score,    '#e8f4ff'],
+        ['Semillas',   coinsCol, '#00d4ff'],
+        ['Récord',     highScore,'#f5c842'],
+    ];
+    statsData.forEach(([label, val, color], i) => {
+        const sy = py + titleH + i * (rowH + rowGap) + rowGap;
+        const row = this.add.graphics().setDepth(20).setName('goRow'+i);
+        row.fillStyle(0x0d2d5e, .35); row.fillRoundedRect(lx, sy, colW, rowH, 6);
+        this.add.text(lx+16, sy+rowH/2, label, {
+            fontFamily:'Exo 2', fontSize:'15px', fill:'rgba(200,222,255,.65)'
+        }).setOrigin(0,.5).setDepth(21).setName('goLbl'+i);
+        this.add.text(lx+colW-16, sy+rowH/2, ''+val, {
+            fontFamily:'Orbitron', fontSize:'16px', fill:color
+        }).setOrigin(1,.5).setDepth(21).setName('goVal'+i);
+    });
+
+    // Separador
+    const sepY = py + titleH + statsH + rowGap;
+    const sep = this.add.graphics().setDepth(21).setName('goSep');
+    sep.lineStyle(1, 0x1a3a6e, .6);
+    sep.lineBetween(px+20, sepY + sepH/2, px+pw-20, sepY + sepH/2);
+
+    // Ranking
+    const rankStartY = sepY + sepH;
+    this.add.text(RW/2, rankStartY + rankTitleH/2 - 4, 'MARCADOR', {
+        fontFamily:'Orbitron', fontSize:'13px', fill:'#e8f4ff',
+        stroke:'#050d1a', strokeThickness:3
+    }).setOrigin(.5).setDepth(21).setName('goTopTitle');
+
+    const ranks = ['1','2','3','4','5'];
+    const rankRowsY = rankStartY + rankTitleH;
+    if(topScores.length === 0){
+        this.add.text(RW/2, rankRowsY + 20, 'Sin registros aún', {
+            fontFamily:'Exo 2', fontSize:'13px', fill:'rgba(232,244,255,.3)'
+        }).setOrigin(.5).setDepth(21).setName('goEmpty');
+    } else {
+        topScores.forEach((entry, i) => {
+            const ry = rankRowsY + i * (rowH + rowGap);
+            const isMe = entry.name === playerName && entry.score === score;
+            const row = this.add.graphics().setDepth(20).setName('goTRow'+i);
+            row.fillStyle(isMe ? 0x1a6fff : 0x0d2d5e, isMe ? .3 : .15);
+            row.fillRoundedRect(lx, ry, colW, rowH, 6);
+            this.add.text(lx+12, ry+rowH/2, ranks[i], {
+                fontFamily:'Orbitron', fontSize:'12px',
+                fill: i===0 ? '#f5c842' : 'rgba(200,222,255,.4)'
+            }).setOrigin(0,.5).setDepth(21).setName('goTRank'+i);
+            this.add.text(lx+36, ry+rowH/2, entry.name, {
+                fontFamily:'Exo 2', fontSize:'14px',
+                fill: isMe ? '#00d4ff' : 'rgba(232,244,255,.75)'
+            }).setOrigin(0,.5).setDepth(21).setName('goTE'+i);
+            this.add.text(lx+colW-12, ry+rowH/2, entry.score+' pts', {
+                fontFamily:'Orbitron', fontSize:'12px',
+                fill: i===0 ? '#f5c842' : 'rgba(200,222,255,.5)'
+            }).setOrigin(1,.5).setDepth(21).setName('goTS'+i);
+        });
+    }
+
+    // ========== BOTÓN "JUGAR DE NUEVO" ==========
+    const btnY = py + ph - btnH - 55;
+    const btnW = colW;
+    const btnX = lx;
+    
+    const playAgainBtn = this.add.graphics().setDepth(21).setName('goBtn');
+    playAgainBtn.fillStyle(0x1a6fff, 1);
+    playAgainBtn.fillRoundedRect(btnX, btnY, btnW, btnH, 10);
+    playAgainBtn.lineStyle(1, 0x00d4ff, .5);
+    playAgainBtn.strokeRoundedRect(btnX, btnY, btnW, btnH, 10);
+    playAgainBtn.setInteractive(new Phaser.Geom.Rectangle(btnX, btnY, btnW, btnH), Phaser.Geom.Rectangle.Contains);
+    
+    this.add.text(RW/2, btnY + btnH/2, 'JUGAR DE NUEVO', {
+        fontFamily:'Orbitron', fontSize:'13px', fill:'#e8f4ff', letterSpacing:2
+    }).setOrigin(.5).setDepth(22).setName('goBtnT');
+    
+    playAgainBtn.on('pointerdown', () => restartGame.call(this));
+
+    // ========== 👇 NUEVO BOTÓN "VOLVER A ISLAS" ==========
+    const islasBtnY = btnY + btnH + 12;
+    const islasBtn = this.add.graphics().setDepth(21).setName('goIslasBtn');
+    islasBtn.fillStyle(0xf5c842, 1);
+    islasBtn.fillRoundedRect(btnX, islasBtnY, btnW, 40, 10);
+    islasBtn.lineStyle(1, 0xffd700, .5);
+    islasBtn.strokeRoundedRect(btnX, islasBtnY, btnW, 40, 10);
+    islasBtn.setInteractive(new Phaser.Geom.Rectangle(btnX, islasBtnY, btnW, 40), Phaser.Geom.Rectangle.Contains);
+    
+    this.add.text(RW/2, islasBtnY + 20, '🏝️ VOLVER A ISLAS', {
+        fontFamily:'Orbitron', fontSize:'12px', fill:'#2c1a0a', letterSpacing:1, fontWeight:'bold'
+    }).setOrigin(.5).setDepth(22).setName('goIslasBtnT');
+    
+    islasBtn.on('pointerdown', () => {
+        localStorage.setItem('volviendo_de_islas', 'true');
+        localStorage.setItem('ultima_isla', '2');
+        window.location.href = "islas.html";
+    });
+}
+function restartGame() {
+    score=0; coinsCol=0; gameOver=false; started=false; readyToPlay=false; paused=false;
+    gameSpeed=260; shieldOn=false; shieldCooldown=false; diffTimer=0; pipeTimer=null;
+    if(window.pipeCollider) window.pipeCollider.active = true;
+    if(window.groundCollider) window.groundCollider.active = true;
+    pipes.clear(true,true); coins.clear(true,true); shields.clear(true,true);
+    this.time.removeAllEvents(); this.tweens.killAll();
+    const RH = this.scale.height;
+    bird.setPosition(120, RH/2);
+    bird.setVelocity(0,0);
+    bird.body.allowGravity = false;
+    bird.angle=0; bird.alpha=1; bird.setScale(1);
+    this.tweens.add({ targets:bird, y:RH/2-10, duration:900, yoyo:true, repeat:-1, ease:'Sine.easeInOut' });
+    shieldGfx.clear().setVisible(false);
+    if(trail.emitters.list[0]) trail.emitters.list[0].stop();
+    scoreText.setText('0');
+    hud.setText(highScore + ' PTS');
+    clearNamed.call(this,'go');
+    clearNamed.call(this,'start');
+    showStart.call(this);
+}
+
+// ========== PAUSA CON BOTÓN PARA VOLVER A ISLAS ==========
+// ========== PAUSA ULTRA SIMPLE ==========
+function togglePause() {
+    const scene = this;
+    
+    if (paused) {
+        // === REANUDAR ===
+        clearNamed.call(scene, 'pause');
+        paused = false;
+        scene.physics.resume();
+        scene.tweens.resumeAll();
+        if (trail && trail.emitters && trail.emitters.list[0]) {
+            trail.emitters.list[0].start();
+        }
+    } else {
+        // === PAUSAR ===
+        if (!started || gameOver) return;
+        
+        paused = true;
+        scene.physics.pause();
+        scene.tweens.pauseAll();
+        if (trail && trail.emitters && trail.emitters.list[0]) {
+            trail.emitters.list[0].stop();
+        }
+        
+        // Panel simple
+        const panelW = 300, panelH = 240;
+        const panelX = W/2 - panelW/2, panelY = H/2 - panelH/2;
+        
+        const panelBg = scene.add.rectangle(W/2, H/2, panelW, panelH, 0x060f20, 0.95)
+            .setStrokeStyle(2, 0x00d4ff)
+            .setDepth(30)
+            .setName('pauseBg');
+        
+        scene.add.text(W/2, panelY + 50, 'PAUSA', {
+            fontFamily: 'Orbitron', fontSize: '32px', fill: '#00d4ff'
+        }).setOrigin(0.5).setDepth(31).setName('pauseTitle');
+        
+        // Botón Reanudar
+        const resumeBtn = scene.add.rectangle(W/2, panelY + 110, 200, 40, 0x00d4ff)
+            .setInteractive({ useHandCursor: true })
+            .setDepth(31)
+            .setName('pauseResumeBtn');
+        scene.add.text(W/2, panelY + 110, 'REANUDAR', {
+            fontFamily: 'Orbitron', fontSize: '14px', fill: '#050d1a'
+        }).setOrigin(0.5).setDepth(32).setName('pauseResumeTxt');
+        resumeBtn.on('pointerdown', () => togglePause.call(scene));
+        
+        // Botón Reiniciar
+        const restartBtn = scene.add.rectangle(W/2, panelY + 165, 200, 36, 0x1a3a6e)
+            .setInteractive({ useHandCursor: true })
+            .setDepth(31)
+            .setName('pauseRestartBtn');
+        restartBtn.setStrokeStyle(1, 0xff3c5a);
+        scene.add.text(W/2, panelY + 165, 'REINICIAR', {
+            fontFamily: 'Orbitron', fontSize: '12px', fill: '#ff3c5a'
+        }).setOrigin(0.5).setDepth(32).setName('pauseRestartTxt');
+        restartBtn.on('pointerdown', () => {
+            clearNamed.call(scene, 'pause');
+            paused = false;
+            scene.physics.resume();
+            scene.tweens.resumeAll();
+            restartGame.call(scene);
+        });
+        
+        // Botón Volver a Islas
+        const islasBtn = scene.add.rectangle(W/2, panelY + 215, 200, 36, 0xf5c842)
+            .setInteractive({ useHandCursor: true })
+            .setDepth(31)
+            .setName('pauseIslasBtn');
+        scene.add.text(W/2, panelY + 215, 'VOLVER A ISLAS', {
+            fontFamily: 'Orbitron', fontSize: '11px', fill: '#2c1a0a', fontWeight: 'bold'
+        }).setOrigin(0.5).setDepth(32).setName('pauseIslasTxt');
+        islasBtn.on('pointerdown', () => {
+            localStorage.setItem('volviendo_de_islas', 'true');
+            localStorage.setItem('ultima_isla', '2');
+            window.location.href = "islas.html";
+        });
+    }
+}
+</script>
+</body>
+</html>

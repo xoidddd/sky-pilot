@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Islas Mágicas - El Pajarito Viajero</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            width: 100%;
+            height: 100vh;
+            overflow: hidden;
+            font-family: 'Segoe UI', 'Poppins', system-ui, sans-serif;
+        }
+
+        /* Contenedor principal con el mapa de fondo */
+        .map-container {
+            position: relative;
+            width: 100%;
+            height: 100vh;
+            /* 👇 CAMBIA por el nombre de tu imagen de fondo con las 3 islas */
+            background-image: url('assets/fondoInicio.png');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            cursor: default;
+        }
+
+        /* ===== ZONAS CLICKEABLES (ISLAS) ===== */
+        .isla-zona {
+            position: absolute;
+            cursor: pointer;
+            transition: all 0.2s;
+            border-radius: 50%;
+        }
+
+        .isla-zona:hover {
+            filter: brightness(1.05);
+            transform: scale(1.02);
+        }
+
+        /* Ajusta estas coordenadas según tu imagen */
+        .isla1 {
+            left: 10%;
+            top: 55%;
+            width: 160px;
+            height: 160px;
+        }
+
+        .isla2 {
+            left: 40%;
+            top: 45%;
+            width: 160px;
+            height: 160px;
+        }
+
+        .isla3 {
+            left: 70%;
+            top: 50%;
+            width: 160px;
+            height: 160px;
+        }
+
+        /* ===== PAJARITO (personaje principal) ===== */
+        .pajarito {
+            position: absolute;
+            width: 80px;
+            height: 80px;
+            /* 👇 CAMBIA por la imagen de tu pajarito */
+            background-image: url('assets/pajarito.png');
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            filter: drop-shadow(2px 4px 10px rgba(0,0,0,0.4));
+            z-index: 100;
+            cursor: pointer;
+            transition: left 0.8s cubic-bezier(0.2, 0.9, 0.4, 1.2), 
+                        top 0.8s cubic-bezier(0.2, 0.9, 0.4, 1.2);
+            pointer-events: auto;
+        }
+
+        .pajarito:hover {
+            filter: drop-shadow(0 0 12px #FFD966);
+            transform: scale(1.05);
+            transition: filter 0.2s, transform 0.2s;
+        }
+
+        /* Animación de aleteo */
+        @keyframes flap {
+            0%, 100% { transform: rotate(-5deg) scale(1); }
+            50% { transform: rotate(5deg) scale(1.02); }
+        }
+
+        .pajarito.aleteando {
+            animation: flap 0.3s ease-in-out 3;
+        }
+
+        /* ===== INDICADOR DE ISLA ACTUAL ===== */
+        .indicador {
+            position: fixed;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(12px);
+            padding: 12px 28px;
+            border-radius: 60px;
+            color: #FFD966;
+            font-weight: bold;
+            font-size: 1.1rem;
+            z-index: 200;
+            pointer-events: none;
+            white-space: nowrap;
+            border: 1px solid #FFA559;
+            font-family: monospace;
+            letter-spacing: 1px;
+        }
+
+        /* Panel de control */
+        .control-panel {
+            position: fixed;
+            bottom: 25px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(10px);
+            padding: 12px;
+            border-radius: 40px;
+            margin: 0 20px;
+            z-index: 200;
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .control-panel button {
+            background: #ffb347;
+            border: none;
+            padding: 10px 24px;
+            font-size: 1rem;
+            font-weight: bold;
+            border-radius: 40px;
+            cursor: pointer;
+            color: #2c1a0a;
+            transition: 0.2s;
+            font-family: inherit;
+        }
+
+        .control-panel button:hover {
+            background: #ff9f1a;
+            transform: scale(1.02);
+        }
+
+        .volver-btn {
+            background: #4a6a8a;
+            color: white;
+        }
+
+        /* Mensaje flotante */
+        .mensaje-flotante {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.88);
+            backdrop-filter: blur(12px);
+            color: #FFD966;
+            padding: 15px 30px;
+            border-radius: 60px;
+            font-weight: bold;
+            font-size: 1.3rem;
+            z-index: 300;
+            pointer-events: none;
+            text-align: center;
+            white-space: nowrap;
+            border: 2px solid #FFA559;
+            animation: fadeOut 2s ease forwards;
+            box-shadow: 0 0 30px rgba(0,0,0,0.5);
+        }
+
+        @keyframes fadeOut {
+            0% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+            70% { opacity: 1; }
+            100% { opacity: 0; transform: translate(-50%, -70%) scale(0.9); visibility: hidden; }
+        }
+
+        /* Partículas mágicas */
+        .particula {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: #FFD966;
+            border-radius: 50%;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 95;
+        }
+
+        @keyframes particulaFly {
+            0% { opacity: 0.9; transform: scale(1); }
+            100% { opacity: 0; transform: scale(0) translate(20px, -40px); }
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .isla-zona {
+                width: 110px;
+                height: 110px;
+            }
+            .pajarito {
+                width: 60px;
+                height: 60px;
+            }
+            .control-panel button {
+                padding: 6px 14px;
+                font-size: 0.8rem;
+            }
+            .indicador {
+                font-size: 0.9rem;
+                padding: 8px 18px;
+                bottom: 80px;
+            }
+            .mensaje-flotante {
+                font-size: 1rem;
+                white-space: normal;
+                width: 80%;
+                text-align: center;
+                padding: 12px 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="map-container" id="mapContainer">
+    <!-- ZONAS CLICKEABLES DE LAS 3 ISLAS -->
+    <div class="isla-zona isla1" data-isla="1" data-juego="indexMaleta"></div>
+    <div class="isla-zona isla2" data-isla="2" data-juego="SKYPILOT"></div>
+    <div class="isla-zona isla3" data-isla="3" data-juego="indexTrivia"></div>
+
+    <!-- PAJARITO (el personaje) -->
+    <div class="pajarito" id="pajarito"></div>
+</div>
+
+<div class="indicador" id="indicador">
+    🐦 Haz clic en una isla para viajar
+</div>
+
+<div class="control-panel">
+    <button class="volver-btn" onclick="volverInicio()">🏠 Volver a Inicio</button>
+    <button onclick="moverPajaritoAIsla(1)">🏝️ Ir a Isla 1 (Maleta)</button>
+    <button onclick="moverPajaritoAIsla(2)">✈️ Ir a Isla 2 (SkyPilot)</button>
+    <button onclick="moverPajaritoAIsla(3)">❓ Ir a Isla 3 (Trivia)</button>
+</div>
+
+<script>
+    // ========== CONFIGURACIÓN ==========
+    let islaActual = 1;      // Isla donde está el pajarito (1, 2 o 3)
+    let animando = false;    // Para evitar múltiples animaciones
+    
+    // Mapeo de juegos por isla
+    const juegosPorIsla = {
+        1: 'indexMaleta.html',
+        2: 'SKYPILOT.html',
+        3: 'indexTrivia.html'
+    };
+    
+    // Nombres de islas para mostrar
+    const nombresIslas = {
+        1: '🏝️ Isla de la Maleta 🧳',
+        2: '✈️ Isla SkyPilot 🚀',
+        3: '❓ Isla Trivia 🧠'
+    };
+    
+    // Elementos del DOM
+    const pajarito = document.getElementById('pajarito');
+    const mapContainer = document.getElementById('mapContainer');
+    const indicador = document.getElementById('indicador');
+    
+    // ========== FUNCIÓN PARA CREAR PARTÍCULAS DE VUELO ==========
+    function crearParticulasVuelo(x, y) {
+        for (let i = 0; i < 12; i++) {
+            const particula = document.createElement('div');
+            particula.className = 'particula';
+            const offsetX = (Math.random() - 0.5) * 30;
+            const offsetY = (Math.random() - 0.5) * 30;
+            particula.style.left = (x + offsetX) + 'px';
+            particula.style.top = (y + offsetY) + 'px';
+            particula.style.animation = `particulaFly ${0.6 + Math.random() * 0.4}s ease-out forwards`;
+            particula.style.backgroundColor = `hsl(${45 + Math.random() * 20}, 100%, 60%)`;
+            document.body.appendChild(particula);
+            setTimeout(() => particula.remove(), 800);
+        }
+    }
+    
+    // ========== ANIMACIÓN DE ALETEO ==========
+    function aletear() {
+        pajarito.classList.add('aleteando');
+        setTimeout(() => {
+            pajarito.classList.remove('aleteando');
+        }, 300);
+    }
+    
+    // ========== MOVER PAJARITO A UNA ISLA ESPECÍFICA ==========
+    async function moverPajaritoAIsla(numeroIsla) {
+        if (animando) {
+            mostrarMensaje('🐦 ¡El pajarito ya está volando! Espera un momento...');
+            return;
+        }
+        
+        if (numeroIsla === islaActual) {
+            mostrarMensaje(`🐦 ¡Ya estás en ${nombresIslas[numeroIsla]}! Haz clic en el pajarito para jugar.`);
+            return;
+        }
+        
+        animando = true;
+        
+        // Obtener coordenadas de la isla destino
+        const islaDiv = document.querySelector(`.isla${numeroIsla}`);
+        const rectIsla = islaDiv.getBoundingClientRect();
+        const rectMap = mapContainer.getBoundingClientRect();
+        
+        // Calcular posición destino (centro de la isla)
+        const destinoX = rectIsla.left + rectIsla.width / 2 - rectMap.left - 40; // 40 = mitad del pajarito (80/2)
+        const destinoY = rectIsla.top + rectIsla.height / 2 - rectMap.top - 40;
+        
+        // Posición actual
+        const rectActual = pajarito.getBoundingClientRect();
+        const actualX = rectActual.left - rectMap.left;
+        const actualY = rectActual.top - rectMap.top;
+        
+        // Crear partículas en la posición actual (despegue)
+        const posActualX = rectActual.left + rectActual.width / 2;
+        const posActualY = rectActual.top + rectActual.height / 2;
+        crearParticulasVuelo(posActualX, posActualY);
+        
+        // Aletear al despegar
+        aletear();
+        
+        // Mostrar mensaje de viaje
+        mostrarMensaje(`🐦 ¡El pajarito vuela hacia la ${numeroIsla === 1 ? 'Isla 1' : numeroIsla === 2 ? 'Isla 2' : 'Isla 3'}! ✨`, 1200);
+        
+        // Animar el movimiento
+        pajarito.style.transition = 'left 0.8s cubic-bezier(0.2, 0.9, 0.4, 1.2), top 0.8s cubic-bezier(0.2, 0.9, 0.4, 1.2)';
+        pajarito.style.left = destinoX + 'px';
+        pajarito.style.top = destinoY + 'px';
+        
+        // Crear partículas durante el vuelo
+        const intervaloParticulas = setInterval(() => {
+            if (!animando) {
+                clearInterval(intervaloParticulas);
+                return;
+            }
+            const rectPajaro = pajarito.getBoundingClientRect();
+            crearParticulasVuelo(rectPajaro.left + rectPajaro.width/2, rectPajaro.top + rectPajaro.height/2);
+        }, 100);
+        
+        // Cuando termina la animación
+        setTimeout(() => {
+            clearInterval(intervaloParticulas);
+            
+            // Crear partículas de aterrizaje
+            const rectFinal = pajarito.getBoundingClientRect();
+            for (let i = 0; i < 20; i++) {
+                setTimeout(() => {
+                    crearParticulasVuelo(rectFinal.left + rectFinal.width/2, rectFinal.top + rectFinal.height/2);
+                }, i * 40);
+            }
+            
+            // Aletear al aterrizar
+            aletear();
+            
+            // Actualizar isla actual
+            islaActual = numeroIsla;
+            
+            // Actualizar indicador
+            actualizarIndicador();
+            
+            animando = false;
+            
+            // Mostrar mensaje de llegada
+            mostrarMensaje(`✨ ¡Llegaste a ${nombresIslas[numeroIsla]}! ✨ Haz clic en el pajarito para jugar.`, 2000);
+        }, 850);
+    }
+    
+    // ========== ACTUALIZAR INDICADOR ==========
+    function actualizarIndicador() {
+        let texto = '';
+        switch(islaActual) {
+            case 1:
+                texto = '🐦 En Isla 1: Juego de la Maleta 🧳 → ¡Haz clic para jugar!';
+                break;
+            case 2:
+                texto = '🐦 En Isla 2: SkyPilot ✈️ → ¡Haz clic para jugar!';
+                break;
+            case 3:
+                texto = '🐦 En Isla 3: Trivia ❓ → ¡Haz clic para jugar!';
+                break;
+        }
+        indicador.innerHTML = texto;
+    }
+    
+    // ========== MOSTRAR MENSAJE TEMPORAL ==========
+    function mostrarMensaje(texto, duracion = 1800) {
+        const msgAnterior = document.querySelector('.mensaje-flotante');
+        if (msgAnterior) msgAnterior.remove();
+        
+        const mensajeDiv = document.createElement('div');
+        mensajeDiv.className = 'mensaje-flotante';
+        mensajeDiv.innerText = texto;
+        document.body.appendChild(mensajeDiv);
+        
+        setTimeout(() => {
+            if (mensajeDiv && mensajeDiv.parentNode) mensajeDiv.remove();
+        }, duracion);
+    }
+    
+    // ========== ENTRAR AL MINIJUEGO SEGÚN ISLA ACTUAL ==========
+    function entrarAlJuego() {
+        if (animando) {
+            mostrarMensaje('⏳ ¡El pajarito está volando! Espera a que aterrice...');
+            return;
+        }
+        
+        const juego = juegosPorIsla[islaActual];
+        const nombreIsla = nombresIslas[islaActual];
+        
+        mostrarMensaje(`✨ ¡Entrando a ${nombreIsla}! ✨`, 800);
+        
+        // Guardar que venimos de las islas (para posible retorno)
+        localStorage.setItem('volviendo_de_islas', 'true');
+        localStorage.setItem('ultima_isla', islaActual);
+        
+        // Redirigir al juego correspondiente
+        setTimeout(() => {
+            window.location.href = juego;
+        }, 500);
+    }
+    
+    // ========== VERIFICAR SI VIENE DE UN JUEGO (para restaurar posición) ==========
+    function verificarRetornoDeJuego() {
+        const volviendo = localStorage.getItem('volviendo_de_islas');
+        const ultimaIsla = localStorage.getItem('ultima_isla');
+        
+        if (volviendo === 'true' && ultimaIsla) {
+            const isla = parseInt(ultimaIsla);
+            if (!isNaN(isla) && isla >= 1 && isla <= 3) {
+                // Restaurar posición sin animación
+                restaurarPosicionSinAnimacion(isla);
+                islaActual = isla;
+                actualizarIndicador();
+            }
+            localStorage.removeItem('volviendo_de_islas');
+            localStorage.removeItem('ultima_isla');
+        }
+    }
+    
+    // ========== RESTAURAR POSICIÓN SIN ANIMACIÓN ==========
+    function restaurarPosicionSinAnimacion(numeroIsla) {
+        const islaDiv = document.querySelector(`.isla${numeroIsla}`);
+        const rectIsla = islaDiv.getBoundingClientRect();
+        const rectMap = mapContainer.getBoundingClientRect();
+        
+        const destinoX = rectIsla.left + rectIsla.width / 2 - rectMap.left - 40;
+        const destinoY = rectIsla.top + rectIsla.height / 2 - rectMap.top - 40;
+        
+        pajarito.style.transition = 'none';
+        pajarito.style.left = destinoX + 'px';
+        pajarito.style.top = destinoY + 'px';
+        
+        // Forzar reflow y restaurar transición
+        pajarito.offsetHeight;
+        pajarito.style.transition = 'left 0.8s cubic-bezier(0.2, 0.9, 0.4, 1.2), top 0.8s cubic-bezier(0.2, 0.9, 0.4, 1.2)';
+    }
+    
+    // ========== INICIALIZAR POSICIÓN DEL PAJARITO ==========
+    function inicializarPosicion() {
+        // Comenzar en Isla 1
+        const isla1Div = document.querySelector('.isla1');
+        const rectIsla = isla1Div.getBoundingClientRect();
+        const rectMap = mapContainer.getBoundingClientRect();
+        
+        const posX = rectIsla.left + rectIsla.width / 2 - rectMap.left - 40;
+        const posY = rectIsla.top + rectIsla.height / 2 - rectMap.top - 40;
+        
+        pajarito.style.left = posX + 'px';
+        pajarito.style.top = posY + 'px';
+        pajarito.style.transition = 'left 0.8s cubic-bezier(0.2, 0.9, 0.4, 1.2), top 0.8s cubic-bezier(0.2, 0.9, 0.4, 1.2)';
+        
+        islaActual = 1;
+        actualizarIndicador();
+    }
+    
+    // ========== ASIGNAR EVENTOS A LAS ISLAS ==========
+    function asignarEventosIslas() {
+        const islasZonas = document.querySelectorAll('.isla-zona');
+        
+        islasZonas.forEach(zona => {
+            const numeroIsla = parseInt(zona.getAttribute('data-isla'));
+            
+            zona.addEventListener('click', (e) => {
+                e.stopPropagation();
+                moverPajaritoAIsla(numeroIsla);
+            });
+        });
+    }
+    
+    // ========== ASIGNAR EVENTO AL PAJARITO ==========
+    function asignarEventoPajarito() {
+        pajarito.addEventListener('click', (e) => {
+            e.stopPropagation();
+            entrarAlJuego();
+        });
+    }
+    
+    // ========== VOLVER A INICIO ==========
+    function volverInicio() {
+        window.location.href = "index.html";
+    }
+    
+    // ========== INICIALIZAR ==========
+    function init() {
+        asignarEventosIslas();
+        asignarEventoPajarito();
+        
+        // Verificar si viene de un juego
+        const volviendo = localStorage.getItem('volviendo_de_islas');
+        if (volviendo === 'true') {
+            verificarRetornoDeJuego();
+        } else {
+            inicializarPosicion();
+        }
+        
+        // Pequeña animación de bienvenida
+        setTimeout(() => {
+            aletear();
+            mostrarMensaje('🐦 ¡Bienvenido! Haz clic en una isla para que el pajarito vuele, o clic en él para jugar. ✨', 3000);
+        }, 500);
+    }
+    
+    // Ejecutar cuando todo esté cargado
+    window.addEventListener('load', init);
+</script>
+</body>
+</html>

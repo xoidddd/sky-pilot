@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes, viewport-fit=cover">
+    <title>Quiz México - Azul Noche & Dorado | Bandera Original</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', 'Poppins', 'Inter', system-ui, sans-serif;
+        }
+
+        /* Fondo nocturno profundo con destellos dorados */
+        body {
+            background: radial-gradient(circle at 20% 30%, #0a0f2a 0%, #030617 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 30px;
+            position: relative;
+        }
+
+        /* Contenedor principal elegante: noche y dorado */
+        .quiz-mega {
+            width: 100%;
+            max-width: 1500px;
+            background: linear-gradient(145deg, #0f1530 0%, #0b1027 100%);
+            border-radius: 70px;
+            box-shadow: 0 40px 60px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(212, 175, 55, 0.15);
+            overflow: hidden;
+            transition: all 0.2s;
+            border: 1px solid rgba(212, 175, 55, 0.3);
+        }
+
+        /* Header con azul profundo y acentos dorados */
+        .header {
+            background: linear-gradient(115deg, #0a102c 0%, #121a42 40%, #2a1f3a 100%);
+            padding: 28px 48px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 25px;
+            border-bottom: 2px solid #d4af37;
+        }
+
+        .title-section h1 {
+            font-size: clamp(2rem, 5vw, 3rem);
+            font-weight: 800;
+            letter-spacing: -1px;
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            color: #F7E7B4;
+            text-shadow: 0 2px 5px rgba(0,0,0,0.3);
+        }
+
+        .title-section p {
+            font-size: 1rem;
+            opacity: 0.85;
+            margin-top: 8px;
+            font-weight: 500;
+            color: #cfc6a5;
+        }
+
+        /* Bandera de México con colores ORIGINALES: verde, blanco, rojo y escudo */
+        .mexico-flag {
+            width: 110px;
+            height: 65px;
+            background: linear-gradient(to right, #006847 33%, white 33%, white 66%, #ce1126 66%);
+            border-radius: 16px;
+            box-shadow: 0 6px 14px rgba(0,0,0,0.4);
+            position: relative;
+            border: 1px solid rgba(255,215,0,0.3);
+        }
+
+        .mexico-flag::after {
+            content: "🦅";
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 30px;
+            background: rgba(255, 248, 220, 0.95);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #8B4513;
+            box-shadow: 0 0 0 2px #d4af37;
+            font-weight: bold;
+        }
+
+        /* Stats en tonos oscuros/dorados */
+        .stats {
+            display: flex;
+            justify-content: space-evenly;
+            background: #0b1129;
+            padding: 20px 30px;
+            border-bottom: 1px solid rgba(212, 175, 55, 0.3);
+            gap: 30px;
+            flex-wrap: wrap;
+        }
+
+        .stat-box {
+            background: #111a3a;
+            padding: 12px 32px;
+            border-radius: 80px;
+            box-shadow: 0 8px 18px rgba(0,0,0,0.3);
+            text-align: center;
+            min-width: 140px;
+            border: 1px solid rgba(212, 175, 55, 0.4);
+        }
+
+        .stat-value {
+            font-size: 2.6rem;
+            font-weight: 800;
+            color: #e4b743;
+            line-height: 1.1;
+            text-shadow: 0 0 4px rgba(0,0,0,0.5);
+        }
+
+        .stat-label {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            font-weight: 700;
+            color: #bfb08b;
+            letter-spacing: 1px;
+        }
+
+        /* Barra de progreso dorada */
+        .progress-container {
+            height: 10px;
+            background: #1a2348;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #d4af37, #f5cb5c);
+            width: 0%;
+            transition: width 0.4s ease;
+            box-shadow: 0 0 6px #ffd966;
+        }
+
+        /* LAYOUT HORIZONTAL GRANDE */
+        .game-layout {
+            display: flex;
+            flex-direction: row;
+            gap: 48px;
+            padding: 50px 55px;
+            min-height: 620px;
+        }
+
+        /* COLUMNA IZQUIERDA: pregunta y feedback */
+        .question-column {
+            flex: 1.3;
+            display: flex;
+            flex-direction: column;
+            gap: 32px;
+        }
+
+        .question-card {
+            background: #0e1638e6;
+            backdrop-filter: blur(4px);
+            border-radius: 58px;
+            padding: 48px 42px;
+            box-shadow: 0 28px 40px -16px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(212, 175, 55, 0.5);
+            flex: 1;
+        }
+
+        .question-number {
+            font-size: 1.1rem;
+            font-weight: 700;
+            background: #1a2350;
+            display: inline-block;
+            padding: 8px 28px;
+            border-radius: 60px;
+            color: #e4b743;
+            margin-bottom: 28px;
+            border-left: 3px solid #d4af37;
+        }
+
+        .question-text {
+            font-size: clamp(1.8rem, 4vw, 2.5rem);
+            line-height: 1.4;
+            font-weight: 800;
+            color: #f5efdf;
+            margin-bottom: 20px;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.2);
+        }
+
+        /* feedback */
+        .feedback {
+            padding: 22px 28px;
+            border-radius: 48px;
+            margin-top: 18px;
+            display: none;
+            font-weight: 600;
+            font-size: 1.15rem;
+            animation: fadeSlide 0.3s ease;
+        }
+
+        .feedback.correct {
+            background: #0e2a2f;
+            border-left: 8px solid #d4af37;
+            color: #f3deba;
+        }
+
+        .feedback.incorrect {
+            background: #2a1b2f;
+            border-left: 8px solid #e4b743;
+            color: #f7cf9f;
+        }
+
+        .feedback.hint {
+            background: #1a2040;
+            border-left: 8px solid #f5cb5c;
+            color: #ffeaac;
+        }
+
+        /* COLUMNA DERECHA: opciones en cuadrícula 2x2 estilo noche/dorado */
+        .options-column {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 32px;
+        }
+
+        /* Tarjetas de opciones: lujo nocturno */
+        .option {
+            background: #0f1740;
+            border: 2px solid rgba(212, 175, 55, 0.5);
+            border-radius: 48px;
+            padding: 30px 24px;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            display: flex;
+            align-items: center;
+            gap: 28px;
+            box-shadow: 0 14px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .option:hover {
+            transform: translateY(-6px);
+            border-color: #e4b743;
+            background: #151f4a;
+            box-shadow: 0 28px 32px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        .option-letter {
+            width: 70px;
+            height: 70px;
+            background: #1e295c;
+            border-radius: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 2rem;
+            color: #e4b743;
+            flex-shrink: 0;
+            border: 1px solid rgba(212, 175, 55, 0.6);
+        }
+
+        .option-text {
+            flex: 1;
+            font-size: 1.3rem;
+            font-weight: 600;
+            line-height: 1.4;
+            color: #f0e7d6;
+        }
+
+        /* Estados visuales dorados */
+        .option.selected {
+            border-color: #f5cb5c;
+            background: #1f2a60;
+            box-shadow: 0 12px 24px rgba(212, 175, 55, 0.25);
+        }
+
+        .option.correct {
+            border-color: #d4af37;
+            background: #1b3a2c;
+        }
+
+        .option.correct .option-letter {
+            background: #d4af37;
+            color: #0a0f2a;
+        }
+
+        .option.incorrect {
+            border-color: #c97e2a;
+            background: #3a1e2a;
+        }
+
+        .option.incorrect .option-letter {
+            background: #b57c2c;
+            color: #1c142a;
+        }
+
+        /* Botones dorados y elegantes */
+        .action-buttons {
+            display: flex;
+            gap: 24px;
+            margin-top: 12px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 18px 36px;
+            font-size: 1.2rem;
+            font-weight: 700;
+            border: none;
+            border-radius: 70px;
+            cursor: pointer;
+            transition: 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 14px;
+            background: #1e295c;
+            color: #f5e7c8;
+            border: 1px solid rgba(212, 175, 55, 0.5);
+        }
+
+        #hint-btn {
+            background: #2a2a5a;
+            color: #ffdf9c;
+        }
+
+        #restart-btn {
+            background: #1b1f44;
+            color: #e4b97a;
+        }
+
+        #islas-btn {
+            background: #2a1a2a;
+            color: #f5c842;
+            border-color: #d4af37;
+        }
+
+        #next-btn {
+            background: linear-gradient(100deg, #1e2a5a, #2c3c72);
+            border: 1px solid #d4af37;
+            color: #ffefc0;
+            box-shadow: 0 6px 12px rgba(0,0,0,0.3);
+        }
+
+        button:hover:not(:disabled) {
+            transform: translateY(-3px);
+            filter: brightness(1.08);
+            border-color: #f5cb5c;
+        }
+
+        button:disabled {
+            opacity: 0.4;
+            cursor: default;
+        }
+
+        /* Pantalla de resultados dorada */
+        .results {
+            padding: 70px 45px;
+            text-align: center;
+            display: none;
+        }
+
+        .score-circle {
+            width: 240px;
+            height: 240px;
+            background: radial-gradient(circle at 30% 30%, #1e2a5a, #0b1030);
+            border-radius: 50%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            margin: 30px auto;
+            box-shadow: 0 20px 35px rgba(0,0,0,0.5);
+            border: 2px solid #d4af37;
+        }
+
+        .results-details {
+            display: flex;
+            justify-content: center;
+            gap: 45px;
+            flex-wrap: wrap;
+            margin: 40px 0;
+        }
+
+        .result-stat {
+            background: #0f1740;
+            border-radius: 70px;
+            padding: 18px 40px;
+            min-width: 170px;
+            border: 1px solid rgba(212, 175, 55, 0.5);
+        }
+
+        .result-value {
+            color: #e4b743;
+        }
+
+        .results-buttons {
+            display: flex;
+            gap: 25px;
+            justify-content: center;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        /* Responsive */
+        @media (max-width: 1050px) {
+            .game-layout {
+                flex-direction: column;
+                padding: 35px;
+                gap: 35px;
+            }
+            .options-grid {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+            .option {
+                padding: 22px 20px;
+            }
+            .option-text {
+                font-size: 1.2rem;
+            }
+            .option-letter {
+                width: 55px;
+                height: 55px;
+                font-size: 1.6rem;
+            }
+            .question-text {
+                font-size: 1.7rem;
+            }
+            .action-buttons {
+                justify-content: center;
+            }
+        }
+
+        @media (min-width: 1400px) {
+            .option-text {
+                font-size: 1.5rem;
+            }
+            .question-card {
+                padding: 56px 52px;
+            }
+            .game-layout {
+                gap: 65px;
+            }
+        }
+
+        @keyframes fadeSlide {
+            from { opacity: 0; transform: translateY(10px);}
+            to { opacity: 1; transform: translateY(0);}
+        }
+    </style>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+<div class="quiz-mega">
+    <div class="header">
+        <div class="title-section">
+            <h1><i class="fas fa-crown" style="color: #d4af37;"></i> QUIZ MÉXICO</h1>
+            <p><i class="fas fa-star" style="color: #e4b743;"></i> Noche Azul · Acentos Dorados · Saber Ancestral</p>
+        </div>
+        <div class="mexico-flag"></div>
+    </div>
+
+    <div class="stats">
+        <div class="stat-box"><div class="stat-value" id="score">0</div><div class="stat-label">PUNTUACIÓN</div></div>
+        <div class="stat-box"><div class="stat-value" id="question-count">1/10</div><div class="stat-label">PREGUNTA</div></div>
+        <div class="stat-box"><div class="stat-value" id="correct-count">0</div><div class="stat-label">CORRECTAS</div></div>
+    </div>
+    <div class="progress-container"><div class="progress-bar" id="progress-bar"></div></div>
+
+    <!-- Pantalla del juego -->
+    <div id="game-screen">
+        <div class="game-layout">
+            <div class="question-column">
+                <div class="question-card">
+                    <div class="question-number" id="question-number">Pregunta #1</div>
+                    <div class="question-text" id="question">Cargando preguntas legendarias...</div>
+                    <div class="feedback" id="feedback"></div>
+                </div>
+                <div class="action-buttons">
+                    <button id="hint-btn"><i class="fas fa-lightbulb"></i> Pista</button>
+                    <button id="restart-btn"><i class="fas fa-sync-alt"></i> Reiniciar</button>
+                    <button id="islas-btn"><i class="fas fa-map-marked-alt"></i>  VOLVER A ISLAS</button>
+                    <button id="next-btn">Siguiente <i class="fas fa-arrow-right"></i></button>
+                </div>
+            </div>
+
+            <div class="options-column">
+                <div class="options-grid" id="options"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pantalla de resultados -->
+    <div class="results" id="results-screen">
+        <h2 style="font-size: 3rem; color: #f5e7c8;"><i class="fas fa-trophy" style="color: #d4af37;"></i> Gloria y Sabiduría</h2>
+        <div class="score-circle">
+            <div class="score-value" id="final-score" style="font-size: 4rem; font-weight: 800; color: #f5cb5c;">0</div>
+            <div class="score-label" style="font-size: 1.3rem; color: #cfc291;">PUNTOS</div>
+        </div>
+        <p id="result-message" style="font-size: 1.5rem; margin: 15px 0 15px; color: #e9e2ce;">Excelente dominio</p>
+        <div class="results-details">
+            <div class="result-stat"><div class="result-value" id="final-correct" style="font-size: 2.5rem; font-weight: bold;">0</div><div style="font-size: 1rem; color: #cfc291;">Correctas</div></div>
+            <div class="result-stat"><div class="result-value" id="final-total" style="font-size: 2.5rem; font-weight: bold;">10</div><div style="font-size: 1rem; color: #cfc291;">Preguntas</div></div>
+            <div class="result-stat"><div class="result-value" id="final-percentage" style="font-size: 2.5rem; font-weight: bold;">0%</div><div style="font-size: 1rem; color: #cfc291;">Aciertos</div></div>
+        </div>
+        <div class="results-buttons">
+            <button id="play-again-btn" style="background: #1e2a5a; padding: 20px 55px; font-size: 1.3rem; border: 1px solid #d4af37;"><i class="fas fa-play"></i> Jugar de nuevo</button>
+            <button id="results-islas-btn" style="background: #2a1a2a; padding: 20px 55px; font-size: 1.3rem; border: 1px solid #f5c842; color: #f5c842;"><i class="fas fa-map-marked-alt"></i> 🏝️ VOLVER A ISLAS</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Banco de preguntas (cultura mexicana)
+    const preguntasMexico = [
+        { question: "¿Cuál es la capital de México?", options: ["Guadalajara", "Monterrey", "Ciudad de México", "Puebla"], correct: 2, hint: "Es la ciudad más poblada del país", category: "Geografía" },
+        { question: "¿En qué año México obtuvo su independencia de España?", options: ["1810", "1821", "1848", "1910"], correct: 1, hint: "El grito fue en 1810 pero se consumó después", category: "Historia" },
+        { question: "¿Cuál es el volcán más alto de México?", options: ["Popocatépetl", "Iztaccíhuatl", "Pico de Orizaba", "Paricutín"], correct: 2, hint: "Se encuentra en límites de Puebla y Veracruz", category: "Geografía" },
+        { question: "¿Qué civilización construyó Teotihuacán?", options: ["Aztecas", "Mayas", "Toltecas", "Desconocida"], correct: 3, hint: "Su origen es un misterio arqueológico", category: "Historia" },
+        { question: "Estado más grande de México por superficie", options: ["Sonora", "Chihuahua", "Coahuila", "Durango"], correct: 1, hint: "Famoso por sus desiertos y Barranca del Cobre", category: "Geografía" },
+        { question: "Pintor de los murales del Palacio Nacional", options: ["Frida Kahlo", "José Clemente Orozco", "David Alfaro Siqueiros", "Diego Rivera"], correct: 3, hint: "Estaba casado con Frida Kahlo", category: "Cultura" },
+        { question: "Día de la Independencia de México", options: ["5 de Mayo", "16 de Septiembre", "20 de Noviembre", "12 de Diciembre"], correct: 1, hint: "Se conmemora el 'Grito de Dolores'", category: "Cultura" },
+        { question: "Principal puerto marítimo histórico", options: ["Veracruz", "Manzanillo", "Lázaro Cárdenas", "Ensenada"], correct: 0, hint: "Fundado por los españoles en el siglo XVI", category: "Geografía" },
+        { question: "Presidente que nacionalizó el petróleo en 1938", options: ["Lázaro Cárdenas", "Porfirio Díaz", "Benito Juárez", "Plutarco Elías Calles"], correct: 0, hint: "También repartió tierras a campesinos", category: "Historia" },
+        { question: "Platillo hecho con masa de maíz envuelto en hoja", options: ["Taco", "Enchilada", "Tamal", "Quesadilla"], correct: 2, hint: "Se cocina en hoja de maíz o plátano", category: "Gastronomía" },
+        { question: "Zona arqueológica de Chichén Itzá (estado)", options: ["Quintana Roo", "Campeche", "Yucatán", "Tabasco"], correct: 2, hint: "Una de las 7 maravillas del mundo moderno", category: "Turismo" },
+        { question: "Premio Nobel de Literatura 1990", options: ["Octavio Paz", "Carlos Fuentes", "Juan Rulfo", "Sor Juana"], correct: 0, hint: "Autor de 'El laberinto de la soledad'", category: "Literatura" },
+        { question: "Moneda oficial de México", options: ["Peso mexicano", "Dólar mexicano", "Real", "Franco"], correct: 0, hint: "Símbolo $, código MXN", category: "Economía" },
+        { question: "Director mexicano ganador del Oscar por 'Roma'", options: ["Gael García", "Diego Luna", "Alfonso Cuarón", "Guillermo del Toro"], correct: 2, hint: "También dirigió 'Gravity'", category: "Cine" },
+        { question: "Año del gran terremoto en CDMX (19 de septiembre)", options: ["1975", "1985", "1995", "2005"], correct: 1, hint: "Marcó profundamente a la ciudad", category: "Historia" }
+    ];
+
+    let questionsJuego = [];
+    let indiceActual = 0;
+    let puntaje = 0;
+    let aciertos = 0;
+    let opcionSeleccionada = null;
+    let preguntaBloqueada = false;
+    const TOTAL_PREGUNTAS = 10;
+
+    // Elementos DOM
+    const questionEl = document.getElementById('question');
+    const optionsGrid = document.getElementById('options');
+    const questionNumberSpan = document.getElementById('question-number');
+    const questionCountSpan = document.getElementById('question-count');
+    const scoreSpan = document.getElementById('score');
+    const correctCountSpan = document.getElementById('correct-count');
+    const feedbackDiv = document.getElementById('feedback');
+    const nextBtn = document.getElementById('next-btn');
+    const hintBtn = document.getElementById('hint-btn');
+    const restartBtn = document.getElementById('restart-btn');
+    const islasBtn = document.getElementById('islas-btn');
+    const resultsIslasBtn = document.getElementById('results-islas-btn');
+    const progressBar = document.getElementById('progress-bar');
+    const gameScreen = document.getElementById('game-screen');
+    const resultsScreen = document.getElementById('results-screen');
+    const finalScoreSpan = document.getElementById('final-score');
+    const finalCorrectSpan = document.getElementById('final-correct');
+    const finalTotalSpan = document.getElementById('final-total');
+    const finalPercentSpan = document.getElementById('final-percentage');
+    const resultMessageP = document.getElementById('result-message');
+    const playAgainBtn = document.getElementById('play-again-btn');
+
+    // Función para volver a islas.html
+    function volverAIslas() {
+        localStorage.setItem('volviendo_de_islas', 'true');
+        localStorage.setItem('ultima_isla', '3'); // Isla 3 = Trivia
+        window.location.href = "islas.html";
+    }
+
+    function obtenerPreguntasAleatorias() {
+        const copia = [...preguntasMexico];
+        for (let i = copia.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [copia[i], copia[j]] = [copia[j], copia[i]];
+        }
+        return copia.slice(0, TOTAL_PREGUNTAS);
+    }
+
+    function actualizarUI() {
+        scoreSpan.textContent = puntaje;
+        correctCountSpan.textContent = aciertos;
+        const progreso = indiceActual + 1;
+        questionCountSpan.textContent = `${progreso}/${questionsJuego.length}`;
+        const porcentajeBarra = (progreso / questionsJuego.length) * 100;
+        progressBar.style.width = `${porcentajeBarra}%`;
+    }
+
+    function renderizarPregunta() {
+        const q = questionsJuego[indiceActual];
+        if (!q) return;
+        questionEl.textContent = q.question;
+        questionNumberSpan.textContent = `Pregunta #${indiceActual+1} · ${q.category}`;
+
+        optionsGrid.innerHTML = '';
+        const letras = ['A', 'B', 'C', 'D'];
+        q.options.forEach((opt, idx) => {
+            const optionDiv = document.createElement('div');
+            optionDiv.className = 'option';
+            optionDiv.innerHTML = `
+                <div class="option-letter">${letras[idx]}</div>
+                <div class="option-text">${escapeHtml(opt)}</div>
+            `;
+            optionDiv.addEventListener('click', () => seleccionarOpcion(idx));
+            optionsGrid.appendChild(optionDiv);
+        });
+
+        opcionSeleccionada = null;
+        preguntaBloqueada = false;
+        nextBtn.disabled = false;
+        nextBtn.innerHTML = 'Siguiente <i class="fas fa-arrow-right"></i>';
+        hintBtn.disabled = false;
+        feedbackDiv.style.display = 'none';
+        feedbackDiv.className = 'feedback';
+
+        document.querySelectorAll('.option').forEach(opt => {
+            opt.style.pointerEvents = 'auto';
+            opt.classList.remove('selected', 'correct', 'incorrect');
+        });
+    }
+
+    function seleccionarOpcion(index) {
+        if (preguntaBloqueada) return;
+        const todas = document.querySelectorAll('.option');
+        todas.forEach(opt => opt.classList.remove('selected'));
+        todas[index].classList.add('selected');
+        opcionSeleccionada = index;
+        nextBtn.innerHTML = 'Verificar <i class="fas fa-check-circle"></i>';
+    }
+
+    function verificarRespuesta() {
+        if (preguntaBloqueada) return;
+        if (opcionSeleccionada === null) {
+            feedbackDiv.textContent = "⚠️ Selecciona una opción antes de verificar.";
+            feedbackDiv.className = "feedback hint";
+            feedbackDiv.style.display = 'block';
+            return;
+        }
+        const qActual = questionsJuego[indiceActual];
+        const esCorrecta = (opcionSeleccionada === qActual.correct);
+        const todasOpciones = document.querySelectorAll('.option');
+
+        todasOpciones[qActual.correct].classList.add('correct');
+        if (!esCorrecta) {
+            todasOpciones[opcionSeleccionada].classList.add('incorrect');
+        }
+
+        preguntaBloqueada = true;
+        todasOpciones.forEach(opt => opt.style.pointerEvents = 'none');
+        hintBtn.disabled = true;
+
+        if (esCorrecta) {
+            puntaje += 10;
+            aciertos++;
+            feedbackDiv.textContent = `✅ ¡Correcto! +10 puntos. ${qActual.hint}`;
+            feedbackDiv.className = "feedback correct";
+        } else {
+            feedbackDiv.textContent = `❌ Incorrecto. Respuesta correcta: ${qActual.options[qActual.correct]}. ${qActual.hint}`;
+            feedbackDiv.className = "feedback incorrect";
+        }
+        feedbackDiv.style.display = 'block';
+        actualizarUI();
+        nextBtn.innerHTML = 'Siguiente <i class="fas fa-arrow-right"></i>';
+    }
+
+    function avanzarPregunta() {
+        if (!preguntaBloqueada && opcionSeleccionada !== null) {
+            verificarRespuesta();
+            return;
+        }
+        if (preguntaBloqueada) {
+            if (indiceActual + 1 < questionsJuego.length) {
+                indiceActual++;
+                renderizarPregunta();
+                actualizarUI();
+            } else {
+                finalizarJuego();
+            }
+        } else {
+            if (indiceActual + 1 < questionsJuego.length) {
+                indiceActual++;
+                renderizarPregunta();
+                actualizarUI();
+            } else {
+                finalizarJuego();
+            }
+        }
+    }
+
+    function mostrarPista() {
+        if (preguntaBloqueada) return;
+        const q = questionsJuego[indiceActual];
+        feedbackDiv.textContent = `💡 Pista: ${q.hint}`;
+        feedbackDiv.className = "feedback hint";
+        feedbackDiv.style.display = 'block';
+        puntaje = Math.max(0, puntaje - 2);
+        actualizarUI();
+        hintBtn.disabled = true;
+    }
+
+    function finalizarJuego() {
+        gameScreen.style.display = 'none';
+        resultsScreen.style.display = 'block';
+        const porcentaje = Math.round((aciertos / questionsJuego.length) * 100);
+        finalScoreSpan.textContent = puntaje;
+        finalCorrectSpan.textContent = aciertos;
+        finalTotalSpan.textContent = questionsJuego.length;
+        finalPercentSpan.textContent = `${porcentaje}%`;
+        
+        let mensaje = "";
+        if (porcentaje >= 90) mensaje = "🏆 ¡LEYENDA DORADA! Tu conocimiento brilla como el oro. 🌙✨";
+        else if (porcentaje >= 70) mensaje = "🌙 ¡EXCELENTE! Noche de triunfo, gran dominio cultural.";
+        else if (porcentaje >= 50) mensaje = "📖 BUEN TRABAJO. Sigue explorando el legado de México.";
+        else mensaje = "✨ SIGUE APRENDIENDO. Cada intento te acerca más a la maestría.";
+        resultMessageP.textContent = mensaje;
+    }
+
+    function reiniciarCompleto() {
+        questionsJuego = obtenerPreguntasAleatorias();
+        indiceActual = 0;
+        puntaje = 0;
+        aciertos = 0;
+        opcionSeleccionada = null;
+        preguntaBloqueada = false;
+        actualizarUI();
+        renderizarPregunta();
+        gameScreen.style.display = 'block';
+        resultsScreen.style.display = 'none';
+        feedbackDiv.style.display = 'none';
+        nextBtn.disabled = false;
+        hintBtn.disabled = false;
+    }
+
+    function escapeHtml(str) {
+        return str.replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        });
+    }
+
+    // Eventos
+    nextBtn.addEventListener('click', () => {
+        if (nextBtn.innerHTML.includes('Verificar')) {
+            verificarRespuesta();
+        } else {
+            avanzarPregunta();
+        }
+    });
+    hintBtn.addEventListener('click', mostrarPista);
+    restartBtn.addEventListener('click', reiniciarCompleto);
+    playAgainBtn.addEventListener('click', reiniciarCompleto);
+    islasBtn.addEventListener('click', volverAIslas);
+    resultsIslasBtn.addEventListener('click', volverAIslas);
+
+    function iniciar() {
+        questionsJuego = obtenerPreguntasAleatorias();
+        indiceActual = 0;
+        puntaje = 0;
+        aciertos = 0;
+        opcionSeleccionada = null;
+        preguntaBloqueada = false;
+        actualizarUI();
+        renderizarPregunta();
+        gameScreen.style.display = 'block';
+        resultsScreen.style.display = 'none';
+        feedbackDiv.style.display = 'none';
+        nextBtn.disabled = false;
+        hintBtn.disabled = false;
+    }
+    iniciar();
+</script>
+</body>
+</html>
